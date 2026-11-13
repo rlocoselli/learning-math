@@ -2,13 +2,14 @@
 
 A multilingual learning site for children and students, organized into separate Math, Chess, and Brain IQ pages with a shared menu. It includes short step-by-step math lessons, geometry explanations, explainer videos, browser text-to-speech, quizzes, friendly chess games, brain mini-games, and playful progress maps. Learners can sign in with AUDELA on the Math page and generate topic-based practice rounds through an OpenAI-compatible API.
 
-Open `/` or `index.html` for Math, `chess.html` for Chess, and `brain.html` for Brain IQ. The shared top menu moves between all three areas.
+Open `/` or `index.html` for Math, `games.html` for the games menu and arithmetic sprint, `chess.html` for computer chess, and `brain.html` for Brain IQ. The shared top menu moves between all three areas.
 
 ## Features
 
 - **15 math topics** from arithmetic to university-level calculus, in English, Portuguese, and French
 - **Geometry lessons** that explain shapes, perimeter as a fence, area as covered space, circles, and triangle angles in small steps
 - **Adventure map** with themed learning worlds, cleared quests, a daily side quest with bonus stars, the next recommended stop, and badges; all topics remain open to explore
+- **Games menu** with three-level arithmetic sprint, per-level records, selectable avatar, player name, and private two-player chess rooms
 - **Chess Quest** with a touch-friendly legal-move board, beginner/intermediate/advanced computer play, keyboard navigation, read-aloud rule explanations, four guided opening lines, and saved chess stars
 - **Brain Games** with seven short number, pattern, memory, focus, symbol, rule-switching, and logic rounds; a daily mixed check with a timer, streak, and playful score; friendly explanations, read-aloud tips, and saved progress
 - **Separate learning areas** for Math, Chess, and Brain IQ, with a shared responsive menu, page-specific introductions, and consistent language and theme controls
@@ -21,6 +22,7 @@ Progress remains available in the learner's browser and, when signed in, is merg
 ## Run locally
 
 ```bash
+python3 -m pip install -r requirements.txt
 PORT=8000 COOKIE_SECURE=false python3 server.py
 # open http://localhost:8000
 ```
@@ -48,6 +50,10 @@ Register the exact deployed callback URL in AUDELA Deploy. The app discovers the
 
 AUDELA Deploy generates per-app OIDC client IDs and secrets. The provider accepts those app credentials and checks the redirect URL against that app's registered OIDC callback list. See `docs/AUDELA_OIDC.md` in the AUDELA Flask project for provider details.
 
+The games menu lets signed-in learners choose an avatar and player name, store arithmetic records in SQLite, and play turn-based chess with a friend through an eight-character room code. Both players need AUDELA sign-in. The server validates every chess move and polls for the other player’s move. The arithmetic score is checked against its scoring formula, but arithmetic questions are generated in the browser, so these records are personal progress rather than an anti-cheat public leaderboard.
+
+The named Compose volume `math_progress` mounts at `/app/data`, and `PROGRESS_DB` points to `/app/data/progress.sqlite3`. Profiles, arithmetic records, chess rooms, and lesson progress persist across normal container rebuilds and redeploys as long as the same named volume is retained. Do not remove the volume (`docker compose down -v` deletes it); back it up before moving the deployment to a different host or project. Login sessions are in memory, so users sign in again after a redeploy.
+
 The in-memory login session is intended for a single app process/container. Keep one replica unless session storage is moved to a shared store. Account progress is stored in the `math_progress` Compose volume (or `PROGRESS_DB` path). Back up that volume to retain progress across deployment moves. AUDELA and AI requests fail closed when credentials or services are unavailable; the static lessons remain available.
 
 ## Regenerate the videos
@@ -63,9 +69,9 @@ Requires Python 3, [Pillow](https://pillow.readthedocs.io/), [gTTS](https://gtts
 
 ## Structure
 
-- `index.html`, `chess.html`, `brain.html`, `styles.css`, `app.js`, `site-shell.js`, `auth.js`, `chess-game.js`, `brain-games.js` — student experience and browser-side state
+- `index.html`, `games.html`, `chess.html`, `brain.html`, `styles.css`, `app.js`, `arithmetic-game.js`, `games.js`, `site-shell.js`, `auth.js`, `chess-game.js`, `brain-games.js` — student experience and browser-side state
 - `vendor/chess.js/` — bundled chess.js move rules and its BSD-2-Clause license, so chess works without a separate service
-- `server.py` — AUDELA OIDC callback/session and authenticated AI exercise endpoint
+- `server.py`, `multiplayer.py` — AUDELA OIDC callback/session, profiles, persistent records and chess rooms, and authenticated AI exercises
 - `Dockerfile`, `compose.yaml` — AUDELA Deploy container configuration
 - `generate_videos.py`, `captions.py`, `video_scenes.py`, `videos/` — generated MP4 lessons and synchronized WebVTT captions
 - `test_server.py` — focused public asset and progress API checks (`python3 -m unittest test_server.py`)

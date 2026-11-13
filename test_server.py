@@ -14,6 +14,7 @@ from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 import server
+import multiplayer
 
 
 class ServerTests(unittest.TestCase):
@@ -30,11 +31,13 @@ class ServerTests(unittest.TestCase):
         cls.httpd.server_close()
         cls.thread.join()
 
-    def request(self, path, *, method="GET", data=None):
+    def request(self, path, *, method="GET", data=None, origin=False):
         body = json.dumps(data).encode() if data is not None else None
         request = Request(self.base + path, data=body, method=method)
         if body is not None:
             request.add_header("Content-Type", "application/json")
+        if origin:
+            request.add_header("Origin", self.base)
         try:
             with urlopen(request) as response:
                 return response.status, response.read()
@@ -42,13 +45,29 @@ class ServerTests(unittest.TestCase):
             return error.code, error.read()
 
     def test_only_public_files_are_served(self):
-        for path in ("/", "/index.html", "/app.js", "/videos/en/arithmetic.mp4", "/videos/en/arithmetic.vtt"):
+        for path in ("/", "/index.html", "/app.js", "/games.html", "/games.js", "/arithmetic-game.js", "/videos/en/arithmetic.mp4", "/videos/en/arithmetic.vtt"):
             with self.subTest(path=path):
                 self.assertEqual(self.request(path)[0], 200)
         for path in ("/server.py", "/compose.yaml", "/video_narration.json", "/.git/config", "/%73erver.py", "/videos/en/../server.py"):
             with self.subTest(path=path):
                 self.assertEqual(self.request(path)[0], 404)
                 self.assertEqual(self.request(path, method="HEAD")[0], 404)
+
+    def test_profile_and_chess_room_endpoints(self):
+        with tempfile.TemporaryDirectory() as directory, patch.object(server, "_session_subject", return_value="alice"):
+            multiplayer.configure(Path(directory) / "data.sqlite3")
+            status, body = self.request("/api/profile", method="POST", data={"name": "Alice", "avatar": "🐼"}, origin=True)
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(body)["profile"]["name"], "Alice")
+            self.assertEqual(self.request("/api/chess/create", method="POST", data={}, origin=False)[0], 403)
+            status, body = self.request("/api/chess/create", method="POST", data={}, origin=True)
+            self.assertEqual(status, 200)
+            code = json.loads(body)["room"]["code"]
+            self.assertEqual(self.request(f"/api/chess/room?code={code}")[0], 200)
+            self.assertEqual(self.request("/api/chess/move", method="POST", data={"code": code, "move": "e2e4"}, origin=True)[0], 400)
+            with patch.object(server, "_session_subject", return_value="bob"):
+                self.assertEqual(self.request("/api/chess/join", method="POST", data={"code": code}, origin=True)[0], 200)
+            self.assertEqual(self.request("/api/chess/move", method="POST", data={"code": code, "move": "e2e4"}, origin=True)[0], 200)
 
     def test_progress_requires_login(self):
         self.assertEqual(self.request("/api/progress")[0], 401)

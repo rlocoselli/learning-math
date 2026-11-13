@@ -5,7 +5,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PORT=8080
 
 WORKDIR /app
-COPY index.html chess.html brain.html styles.css app.js site-shell.js auth.js chess-game.js brain-games.js server.py ./
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+COPY index.html chess.html brain.html styles.css app.js arithmetic-game.js site-shell.js auth.js chess-game.js brain-games.js multiplayer.py games.js server.py games.html ./
 COPY vendor/ ./vendor/
 COPY videos/ ./videos/
 

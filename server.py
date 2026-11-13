@@ -12,6 +12,8 @@ import secrets
 import sqlite3
 import threading
 import time
+
+import multiplayer
 from collections import defaultdict, deque
 from contextlib import closing
 from http import HTTPStatus
@@ -24,7 +26,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parent
 PROGRESS_DB = Path(os.environ.get("PROGRESS_DB", str(ROOT / "data" / "progress.sqlite3")))
-PUBLIC_FILES = {"/", "/index.html", "/chess.html", "/brain.html", "/styles.css", "/app.js", "/site-shell.js", "/auth.js", "/chess-game.js", "/brain-games.js", "/vendor/chess.js/chess.js"}
+PUBLIC_FILES = {"/", "/index.html", "/games.html", "/chess.html", "/brain.html", "/styles.css", "/app.js", "/arithmetic-game.js", "/games.js", "/site-shell.js", "/auth.js", "/chess-game.js", "/brain-games.js", "/vendor/chess.js/chess.js"}
 ISSUER = os.environ.get("AUDELA_OIDC_ISSUER", "https://www.audeladedonnees.fr").rstrip("/")
 CLIENT_ID = os.environ.get("AUDELA_OIDC_CLIENT_ID", "").strip()
 CLIENT_SECRET = os.environ.get("AUDELA_OIDC_CLIENT_SECRET", "").strip()
@@ -35,6 +37,7 @@ AI_API_KEY = os.environ.get("AI_API_KEY", "").strip()
 AI_MODEL = os.environ.get("AI_MODEL", "").strip()
 COOKIE_SECURE = os.environ.get("COOKIE_SECURE", "false").lower() in {"1", "true", "yes", "on"}
 PORT = int(os.environ.get("PORT", "8080"))
+multiplayer.configure(PROGRESS_DB)
 
 def _valid_callback_uri(url: str) -> bool:
     parsed = urlsplit(url)
@@ -418,6 +421,22 @@ class MathHandler(SimpleHTTPRequestHandler):
             return
         if path == "/auth/callback":
             return self._handle_oidc_callback()
+        if path in {"/api/profile", "/api/records", "/api/chess/room"}:
+            subject = _session_subject(self)
+            if not subject:
+                return self._send_json({"error": "sign_in_required"}, HTTPStatus.UNAUTHORIZED)
+            try:
+                if path == "/api/profile":
+                    return self._send_json({"profile": multiplayer.profile(subject), "avatars": multiplayer.AVATARS})
+                if path == "/api/records":
+                    return self._send_json({"records": multiplayer.records(subject)})
+                from urllib.parse import parse_qs
+                code = (parse_qs(urlsplit(self.path).query).get("code") or [""])[0].upper()
+                return self._send_json({"room": multiplayer.room(code, subject)})
+            except ValueError as error:
+                return self._send_json({"error": str(error)}, HTTPStatus.NOT_FOUND)
+            except (sqlite3.Error, OSError):
+                return self._send_json({"error": "storage_unavailable"}, HTTPStatus.SERVICE_UNAVAILABLE)
         if path == "/api/progress":
             subject = _session_subject(self)
             if not subject:
@@ -498,6 +517,37 @@ class MathHandler(SimpleHTTPRequestHandler):
             self.end_headers()
             self.wfile.write(_json_bytes({"ok": True}))
             return
+        if path in {"/api/profile", "/api/records", "/api/records/import", "/api/chess/create", "/api/chess/join", "/api/chess/move"}:
+            subject = _session_subject(self)
+            if not subject:
+                return self._send_json({"error": "sign_in_required"}, HTTPStatus.UNAUTHORIZED)
+            origin = self.headers.get("Origin", "")
+            host = self.headers.get("Host", "")
+            expected = ("https" if COOKIE_SECURE else "http") + "://" + host
+            if not origin or origin != expected:
+                return self._send_json({"error": "invalid_origin"}, HTTPStatus.FORBIDDEN)
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if length < 2 or length > 2048 or self.headers.get("Content-Type", "").split(";")[0].strip().lower() != "application/json":
+                    raise ValueError("invalid_request")
+                data = json.loads(self.rfile.read(length))
+                if not isinstance(data, dict):
+                    raise ValueError("invalid_request")
+                if path == "/api/profile":
+                    return self._send_json({"profile": multiplayer.save_profile(subject, data.get("name", ""), data.get("avatar", ""))})
+                if path == "/api/records":
+                    return self._send_json({"records": multiplayer.save_record(subject, data.get("level"), data.get("score"), data.get("correct"), data.get("time"))})
+                if path == "/api/records/import":
+                    return self._send_json({"records": multiplayer.import_records(subject, data.get("records", {}))})
+                if path == "/api/chess/create":
+                    return self._send_json({"room": multiplayer.create_room(subject)})
+                if path == "/api/chess/join":
+                    return self._send_json({"room": multiplayer.join_room(str(data.get("code", "")).upper(), subject)})
+                return self._send_json({"room": multiplayer.move_room(str(data.get("code", "")).upper(), subject, data.get("move"))})
+            except (ValueError, TypeError, json.JSONDecodeError) as error:
+                return self._send_json({"error": str(error) or "invalid_request"}, HTTPStatus.BAD_REQUEST)
+            except (sqlite3.Error, OSError, RuntimeError):
+                return self._send_json({"error": "storage_unavailable"}, HTTPStatus.SERVICE_UNAVAILABLE)
         if path == "/api/progress":
             subject = _session_subject(self)
             if not subject:
