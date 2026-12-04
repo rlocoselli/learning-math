@@ -1921,6 +1921,13 @@ body:has(#mathBoard)[data-theme="dark"] .quest-scoreboard { border-color: #31544
 @media(max-width:480px){body:has(.games-page) {padding-bottom:76px;}body:has(.games-page) .learning-nav {position:fixed;z-index:110;top:auto;bottom:0;left:0;right:0;background:var(--surface);padding:.35rem .4rem max(.35rem,env(safe-area-inset-bottom));box-shadow:0 -5px 20px #173b2920;}body:has(.games-page) .learning-nav-inner {border:0;background:transparent;}body:has(.games-page) .learning-nav-link {flex-direction:column;min-height:52px;font-size:.55rem;gap:.1rem;}body:has(.games-page) .app-header {position:relative;padding:.55rem .8rem;}body:has(.games-page) .header-inner {flex-wrap:nowrap;}body:has(.games-page) .brand-text .tagline {display:none;}body:has(.games-page) .brand-text strong {font-size:.84rem;}body:has(.games-page) .lang-btn {min-width:27px;padding:.2rem;}body:has(.games-page) .theme-toggle {width:32px;height:32px;}.games-hero {align-items:flex-start;}.games-hero-icon {display:none;}.games-page {padding-top:.65rem;}.games-profile,.online-chess {padding:.9rem;}}
 .friend-chess-link {display:inline-flex;margin:0 .7rem .6rem 0;color:var(--primary-strong);font-size:.83rem;font-weight:850;text-decoration:none;}
 .friend-chess-link:hover {text-decoration:underline;}
+
+/* Account, multiplayer and AI services are not part of the first release. */
+.auth-widget,
+.games-profile,
+.online-chess,
+.friend-chess-link,
+.practice-studio { display: none !important; }
 .online-copy {min-height:40px;border:1px solid #afd9bb;border-radius:10px;padding:.4rem .65rem;background:#e9f8ed;color:#267d50;font-size:.72rem;font-weight:850;cursor:pointer;}
 
 /* French CP–Terminale pathway */
