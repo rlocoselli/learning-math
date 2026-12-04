@@ -1,40 +1,33 @@
-# Android release checklist
+# Android release
 
 **App:** Learning Studio  
 **Package:** `fr.audeladedonnees.learningstudio`  
 **Web origin:** `https://math.audeladedonnees.fr/`
 
-The recommended Android shell is a **Trusted Web Activity (TWA)** generated from the deployed web manifest. It keeps the same mobile web app and AUDELA sign-in flow. The installed app's launch splash uses the Nubi icon and `#188e69` background from the manifest. `graphics/splash-1080x1920.png` is a visual reference for a custom Android splash.
+The native Android project is in `android/`. It uses a WebView limited to the Learning Studio domain, an Android splash screen, offline retry UI and adaptive launcher icon. This approach supports the app's primary-school audience; Trusted Web Activity is not appropriate for children under 13.
 
-## Before generating the Android project
+## Build and signing
 
-1. Deploy this repository at the exact HTTPS origin above. Set `AUDELA_OIDC_REDIRECT_URI=https://math.audeladedonnees.fr/auth/callback`, register that callback with AUDELA, and configure the other secrets described in `README.md`.
-2. Verify that `/manifest.webmanifest`, `/privacy.html`, `/delete-data.html` and the icon URLs return 200 over HTTPS. The domain responded on 4 December 2026, but these new resources were still 404 before deployment of the current code.
-3. Check all four areas on a real Android phone, including offline behavior, sign-in, a full arithmetic round and a two-player chess room.
-
-## Generate the signed Android App Bundle
-
-Use the official Bubblewrap CLI from its npm package after the public manifest works:
+The app targets Android API 36 and has version code 1 (`1.0.0`). Build it with:
 
 ```bash
-npm install -g @bubblewrap/cli
-bubblewrap init --manifest=https://math.audeladedonnees.fr/manifest.webmanifest --directory=android-twa
-cd android-twa
-bubblewrap build
+cd android
+ANDROID_HOME=/path/to/Android/Sdk ./gradlew :app:bundleRelease
 ```
 
-During `init`, confirm the package ID above, app name **Learning Studio**, host **math.audeladedonnees.fr**, start URL `/`, theme/background `#188e69`, and a short splash fade (about 300 ms). Keep the signing keystore and its passwords out of Git and backed up securely. The resulting signed bundle is `android-twa/app-release-bundle.aab`. Inspect the generated Android project's `targetSdkVersion` and ensure it is **36 or higher** for current Google Play submission rules.
+The signed bundle is `android/app/build/outputs/bundle/release/app-release.aab`. Release signing reads `android/signing/signing.properties` and `android/signing/upload-key.jks`. These files are excluded from Git. **Back up both files in an owner-controlled secure location before enrolling the key in Play App Signing.** Losing the upload key requires the Play Console key reset process. Never commit or send either file in a public release archive.
 
-## Verify the app–site association
+## Verify before submission
 
-1. Get the **App signing key certificate** SHA-256 from Play Console after Play App Signing is configured. This may differ from the upload key.
-2. Run `python3 tools/generate_assetlinks.py AA:BB:...:FF` using that exact fingerprint, redeploy, and verify `https://math.audeladedonnees.fr/.well-known/assetlinks.json` returns JSON with the package ID and fingerprint.
-3. Test the signed app on Android. A working association opens the site without a browser URL bar. If the bar remains, check the domain, package name and signing fingerprint.
+1. Confirm `https://math.audeladedonnees.fr/`, `/privacy.html` and `/delete-data.html` work from a phone.
+2. Install and test the app on a real Android phone or emulator, including splash, offline retry, navigation, sign-in, arithmetic and chess. Sign-in requires working AUDELA OIDC configuration on the server.
+3. Check the AAB package, version, signature and permissions. Upload it first to an internal test track.
+4. Capture 2–8 actual screenshots from the installed Android app. The graphics in `graphics/` are promotional artwork, not device screenshots.
 
 ## Play Console
 
+- Use French (France) as the default language, App / Education / Free.
 - Upload `graphics/play-icon-512.png` and `graphics/feature-1024x500.png`.
-- Capture and upload **2–8 real phone screenshots**, each with sides between 320 and 3840 px, after the app is installed.
-- Use the localized copy in `listing.md`. Set privacy URL to `/privacy.html`, deletion URL to `/delete-data.html`, and support email to `admin@audeladedonnees.fr`.
-- Complete Data safety from the live deployment using `data-safety-draft.md`; declare the target audience and Families information accurately. Review account deletion flow with the AUDELA identity provider.
-- Test the signed AAB through an internal track before production release. The Play account holder must complete any Play Console identity, content and signing steps.
+- Use the copy in `listing.md`. Set privacy URL to `https://math.audeladedonnees.fr/privacy.html`, deletion URL to `https://math.audeladedonnees.fr/delete-data.html`, and support email to `admin@audeladedonnees.fr`.
+- Complete Data safety from the running deployment using `data-safety-draft.md`. Declare the child audience and Families information accurately. Confirm account deletion and OIDC behavior before declaring them functional.
+- The account holder must review and accept Play Console policy and export-law declarations when creating the app.
