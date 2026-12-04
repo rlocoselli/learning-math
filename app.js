@@ -416,7 +416,7 @@ const UIStrings = {
     noContent: 'Sélectionnez un sujet pour voir des exemples étape par étape.',
     beginner: 'Débutant',
     intermediate: 'Intermédiaire',
-    advanced: 'Avancé (Universitaire)',
+    advanced: 'Approfondissement',
     all: 'Tous les Niveaux',
     back: '← Retour',
     steps: 'Exemples Étape par Étape',
@@ -1604,7 +1604,7 @@ function renderContinueCard() {
   let lastId = null;
   try { lastId = localStorage.getItem('lastTopic'); } catch (e) { /* ignore */ }
   const topic = allTopics().find((item) => item.id === lastId);
-  if (!topic) {
+  if (!topic || (currentLang === 'fr' && !window.FrenchCurriculum?.topicAllowed(topic.id))) {
     card.classList.add('hidden');
     return;
   }
@@ -1622,7 +1622,8 @@ function renderTopicCards() {
   const topics = allTopics();
   updateQuestStats();
   const visible = topics.filter((topic) => {
-    if (currentLevel !== 'all' && topic.level !== currentLevel) return false;
+    if (currentLang === 'fr' && !window.FrenchCurriculum?.topicAllowed(topic.id)) return false;
+    if (currentLang !== 'fr' && currentLevel !== 'all' && topic.level !== currentLevel) return false;
     if (!query) return true;
     const searchable = [
       topic.id,
@@ -1719,8 +1720,9 @@ function renderVideoCards() {
   const container = document.getElementById('videoList');
   if (!container) return;
   container.querySelectorAll('video').forEach((video) => video.pause());
-  const topics = allTopics();
-  const visible = showAllVideos ? topics : topics.filter((topic) => featuredVideoIds.includes(topic.id));
+  const topics = allTopics().filter((topic) => currentLang !== 'fr' || window.FrenchCurriculum?.topicAllowed(topic.id));
+  const featured = topics.filter((topic) => featuredVideoIds.includes(topic.id));
+  const visible = showAllVideos ? topics : (featured.length ? featured : topics.slice(0, 3));
   const countLabel = document.getElementById('videoCount');
   if (countLabel) countLabel.textContent = t(currentLang, 'videoCount', { count: topics.length });
 
@@ -2165,7 +2167,7 @@ function todayKey() {
 }
 
 function dailyQuestTopic() {
-  const choices = allTopics().filter((topic) => topic.level !== 'advanced');
+  const choices = allTopics().filter((topic) => currentLang === 'fr' ? window.FrenchCurriculum?.topicAllowed(topic.id) : topic.level !== 'advanced');
   if (!choices.length) return null;
   const date = todayKey();
   const seed = [...date].reduce((value, char) => ((value * 31) + char.charCodeAt(0)) >>> 0, 7);
@@ -2201,7 +2203,7 @@ function completeDailyQuest(topicId) {
 function renderAdventureMap() {
   const board = document.getElementById('mathBoard');
   if (!board) return;
-  const topics = allTopics();
+  const topics = allTopics().filter((topic) => currentLang !== 'fr' || window.FrenchCurriculum?.topicAllowed(topic.id));
   const clearedCount = topics.filter((topic) => isTopicExplored(topic.id)).length;
   const progress = document.getElementById('boardProgress');
   if (progress) progress.textContent = `${clearedCount} / ${topics.length}`;
@@ -2210,6 +2212,7 @@ function renderAdventureMap() {
   let firstOpen = true;
   ['beginner', 'intermediate', 'advanced'].forEach((level) => {
     const groupTopics = topics.filter((topic) => topic.level === level);
+    if (!groupTopics.length) return;
     const track = document.createElement('section');
     track.className = `board-track ${level}`;
     const heading = document.createElement('h3');
@@ -2261,7 +2264,9 @@ function renderPracticeTopics() {
   ['beginner', 'intermediate', 'advanced'].forEach((level) => {
     const group = document.createElement('optgroup');
     group.label = t(currentLang, level);
-    allTopics().filter((topic) => topic.level === level).forEach((topic) => {
+    const gradeTopics = allTopics().filter((topic) => topic.level === level && (currentLang !== 'fr' || window.FrenchCurriculum?.topicAllowed(topic.id)));
+    if (!gradeTopics.length) return;
+    gradeTopics.forEach((topic) => {
       const option = document.createElement('option');
       option.value = topic.id;
       option.textContent = topic.title[currentLang] || topic.title.en;
@@ -2269,7 +2274,7 @@ function renderPracticeTopics() {
     });
     select.append(group);
   });
-  if (allTopics().some((topic) => topic.id === previous)) select.value = previous;
+  if ([...select.options].some((option) => option.value === previous)) select.value = previous;
 }
 
 function updateAuthUI() {
@@ -2422,7 +2427,7 @@ async function generatePracticeRound() {
       method: 'POST',
       credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ topicId, language: currentLang, mode: learnerMode, difficulty }),
+      body: JSON.stringify({ topicId, language: currentLang, mode: learnerMode, difficulty, schoolGrade: currentLang === 'fr' ? window.FrenchCurriculum?.grade : null }),
     });
     const result = await response.json();
     if (!response.ok) {
@@ -2459,7 +2464,7 @@ function readStarPoints() {
 }
 
 function updateQuestStats() {
-  const topics = allTopics();
+  const topics = allTopics().filter((topic) => currentLang !== 'fr' || window.FrenchCurriculum?.topicAllowed(topic.id));
   const points = readStarPoints();
   const explored = topics.filter((topic) => isTopicExplored(topic.id)).length;
   const pointEl = document.getElementById('starPoints');
@@ -2513,6 +2518,7 @@ function updateQuestStats() {
     if (dailyCard) dailyCard.classList.toggle('is-cleared', dailyDone);
     if (dailyIcon) dailyIcon.textContent = dailyDone ? '🏆' : '🧭';
   }
+  if (dailyCard) dailyCard.classList.toggle('hidden', !dailyTopic);
 }
 
 function awardStars(topicId, kind, amount) {
@@ -2601,15 +2607,20 @@ function saveQuizScore(id, correct, total) {
 }
 
 function chooseSurpriseTopic() {
+  if (currentLang === 'fr' && !allTopics().some((topic) => window.FrenchCurriculum?.topicAllowed(topic.id))) {
+    document.getElementById('frCurriculum')?.scrollIntoView({ behavior: 'smooth' });
+    return;
+  }
   const searchBox = document.getElementById('topicSearch');
   const query = normalizeSearchText(searchBox ? searchBox.value.trim() : '');
   const matching = allTopics().filter((topic) => {
-    if (currentLevel !== 'all' && topic.level !== currentLevel) return false;
+    if (currentLang === 'fr' && !window.FrenchCurriculum?.topicAllowed(topic.id)) return false;
+    if (currentLang !== 'fr' && currentLevel !== 'all' && topic.level !== currentLevel) return false;
     if (!query) return true;
     const searchable = [topic.id, topic.level, ...Object.values(topic.title), ...Object.values(topic.description), ...topic.steps.map((step) => localizedContent(step.title))].join(' ');
     return normalizeSearchText(searchable).includes(query);
   });
-  const levelMatches = allTopics().filter((topic) => currentLevel === 'all' || topic.level === currentLevel);
+  const levelMatches = allTopics().filter((topic) => currentLang === 'fr' ? window.FrenchCurriculum?.topicAllowed(topic.id) : currentLevel === 'all' || topic.level === currentLevel);
   const choices = matching.length ? matching : (levelMatches.length ? levelMatches : allTopics());
   if (!choices.length) return;
   const topic = choices[Math.floor(Math.random() * choices.length)];
@@ -2839,6 +2850,7 @@ document.addEventListener('DOMContentLoaded', () => {
     renderTopicCards();
     renderVideoCards();
     renderContinueCard();
+    window.FrenchCurriculum?.refreshRelated();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 

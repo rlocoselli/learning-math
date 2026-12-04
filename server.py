@@ -26,7 +26,7 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 ROOT = Path(__file__).resolve().parent
 PROGRESS_DB = Path(os.environ.get("PROGRESS_DB", str(ROOT / "data" / "progress.sqlite3")))
-PUBLIC_FILES = {"/", "/index.html", "/games.html", "/chess.html", "/brain.html", "/styles.css", "/app.js", "/arithmetic-game.js", "/games.js", "/site-shell.js", "/auth.js", "/chess-game.js", "/brain-games.js", "/vendor/chess.js/chess.js"}
+PUBLIC_FILES = {"/", "/index.html", "/games.html", "/chess.html", "/brain.html", "/privacy.html", "/delete-data.html", "/manifest.webmanifest", "/service-worker.js", "/install.js", "/styles.css", "/app.js", "/arithmetic-game.js", "/french-curriculum.js", "/games.js", "/site-shell.js", "/auth.js", "/chess-game.js", "/brain-games.js", "/vendor/chess.js/chess.js", "/assets/app/icon-192.png", "/assets/app/icon-512.png", "/assets/app/icon-maskable-512.png", "/.well-known/assetlinks.json"}
 ISSUER = os.environ.get("AUDELA_OIDC_ISSUER", "https://www.audeladedonnees.fr").rstrip("/")
 CLIENT_ID = os.environ.get("AUDELA_OIDC_CLIENT_ID", "").strip()
 CLIENT_SECRET = os.environ.get("AUDELA_OIDC_CLIENT_SECRET", "").strip()
@@ -69,6 +69,18 @@ TOPICS = {
     "probability-normal": "Probability and normal distributions",
 }
 LANGUAGES = {"en": "English", "pt": "Portuguese", "fr": "French"}
+FRENCH_GRADE_TOPICS = {
+    "cp": set(), "ce1": set(), "ce2": set(), "cm1": set(), "cm2": set(),
+    "6e": {"arithmetic", "percentages-ratios", "statistics-data", "geometry-basics"},
+    "5e": {"arithmetic", "percentages-ratios", "statistics-data", "geometry-basics"},
+    "4e": {"arithmetic", "fractions", "percentages-ratios", "statistics-data", "geometry-basics", "linear-equations"},
+    "3e": {"arithmetic", "fractions", "percentages-ratios", "statistics-data", "geometry-basics", "linear-equations", "trigonometry"},
+    "2de": {"linear-equations", "functions", "trigonometry", "statistics-data", "percentages-ratios"},
+    "1re": {"functions", "quadratic-equations", "trigonometry", "statistics-data"},
+    "tle": {"limits-continuity", "derivatives-chain-rule", "integration-definite", "exponents-logarithms"},
+}
+FRENCH_GRADE_LABELS = {"cp": "CP", "ce1": "CE1", "ce2": "CE2", "cm1": "CM1", "cm2": "CM2", "6e": "sixième", "5e": "cinquième", "4e": "quatrième", "3e": "troisième", "2de": "seconde", "1re": "première spécialité mathématiques", "tle": "terminale spécialité mathématiques"}
+
 DIFFICULTIES = {
     "gentle": "gentle, with small numbers and one familiar idea",
     "steady": "steady practice that combines one or two ideas",
@@ -86,7 +98,7 @@ _progress_lock = threading.Lock()
 
 
 def _public_path(path: str) -> bool:
-    if path in PUBLIC_FILES:
+    if path in PUBLIC_FILES and (path != "/.well-known/assetlinks.json" or (ROOT / ".well-known" / "assetlinks.json").is_file()):
         return True
     parts = path.split("/")
     return len(parts) == 4 and parts[1] == "videos" and parts[2] in LANGUAGES and any(parts[3] == f"{topic}{extension}" for topic in TOPICS for extension in (".mp4", ".vtt"))
@@ -245,7 +257,7 @@ def _session_subject(handler: SimpleHTTPRequestHandler) -> str | None:
         return session[0]
 
 
-def _ai_request(topic: str, language: str, mode: str, difficulty: str) -> list[dict]:
+def _ai_request(topic: str, language: str, mode: str, difficulty: str, school_grade: str | None = None) -> list[dict]:
     language_name = LANGUAGES[language]
     age_guidance = (
         "Use a warm, reassuring, child-friendly voice. Use everyday examples, short sentences and small steps. "
@@ -260,9 +272,14 @@ def _ai_request(topic: str, language: str, mode: str, difficulty: str) -> list[d
         "correctIndex (integer 0 to 3), hint (string), explanation (string), and steps (array of 1 to 5 short strings). "
         "Do not reveal the correct answer in the question or hint. Use clear units and correct notation. " + age_guidance
     )
+    grade_guidance = (
+        f"This is for a French {FRENCH_GRADE_LABELS[school_grade]} student. Stay strictly within that school year’s mathematics scope. "
+        "Use French school terminology, accessible numbers, and age-appropriate explanations. "
+        if language == "fr" and school_grade in FRENCH_GRADE_LABELS else ""
+    )
     prompt = (
         f"Create the exercises in {language_name}. Topic: {topic}. Difficulty: {DIFFICULTIES[difficulty]}. "
-        "Vary the numbers and contexts. Keep each question focused on this topic."
+        + grade_guidance + "Vary the numbers and contexts. Keep each question focused on this topic."
     )
     payload = {
         "model": AI_MODEL,
@@ -584,7 +601,8 @@ class MathHandler(SimpleHTTPRequestHandler):
             language = body.get("language")
             mode = body.get("mode")
             difficulty = body.get("difficulty")
-            if topic_id not in TOPICS or language not in LANGUAGES or mode not in {"young", "student"} or difficulty not in DIFFICULTIES:
+            school_grade = body.get("schoolGrade")
+            if topic_id not in TOPICS or language not in LANGUAGES or mode not in {"young", "student"} or difficulty not in DIFFICULTIES or (school_grade is not None and (language != "fr" or school_grade not in FRENCH_GRADE_TOPICS or topic_id not in FRENCH_GRADE_TOPICS[school_grade])):
                 return self._send_json({"error": "invalid_request"}, HTTPStatus.BAD_REQUEST)
         except (ValueError, TypeError, json.JSONDecodeError):
             return self._send_json({"error": "invalid_request"}, HTTPStatus.BAD_REQUEST)
@@ -598,7 +616,7 @@ class MathHandler(SimpleHTTPRequestHandler):
                 return self._send_json({"error": "rate_limited"}, HTTPStatus.TOO_MANY_REQUESTS)
             bucket.append(now)
         try:
-            questions = _ai_request(TOPICS[topic_id], language, mode, difficulty)
+            questions = _ai_request(TOPICS[topic_id], language, mode, difficulty, school_grade)
         except Exception:
             return self._send_json({"error": "generation_failed"}, HTTPStatus.BAD_GATEWAY)
         return self._send_json({"topicId": topic_id, "exercises": questions})

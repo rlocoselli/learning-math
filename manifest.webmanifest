@@ -1,0 +1,24 @@
+{
+  "id": "/",
+  "name": "Learning Studio",
+  "short_name": "Learning Studio",
+  "description": "Mathématiques, défis de calcul, échecs et jeux de logique pour apprendre en jouant.",
+  "lang": "fr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#188e69",
+  "theme_color": "#188e69",
+  "icons": [
+    {"src": "/assets/app/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "/assets/app/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "/assets/app/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Maths", "url": "/index.html", "icons": [{"src": "/assets/app/icon-192.png", "sizes": "192x192"}]},
+    {"name": "Jeux", "url": "/games.html", "icons": [{"src": "/assets/app/icon-192.png", "sizes": "192x192"}]},
+    {"name": "Échecs", "url": "/chess.html", "icons": [{"src": "/assets/app/icon-192.png", "sizes": "192x192"}]}
+  ]
+}

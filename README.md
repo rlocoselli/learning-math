@@ -1,5 +1,9 @@
 # Learning Studio
 
+## Google Play preparation
+
+The installable web manifest, original Nubi app icons, public privacy/deletion pages, service worker, and localized store copy are included. The Android package ID is `fr.audeladedonnees.learningstudio` and the intended public origin is `https://math.audeladedonnees.fr/`. See [play-store/release.md](play-store/release.md) for the Trusted Web Activity, signing, Digital Asset Links, screenshots, and Play Console steps. Recreate graphics with `PYTHONPATH=/path/to/cairosvg python3 tools/generate_play_assets.py` after installing CairoSVG. The signed Android App Bundle cannot be built or verified until the public HTTPS domain resolves and Play signing material is available.
+
 A multilingual learning site for children and students, organized into separate Math, Chess, and Brain IQ pages with a shared menu. It includes short step-by-step math lessons, geometry explanations, explainer videos, browser text-to-speech, quizzes, friendly chess games, brain mini-games, and playful progress maps. Learners can sign in with AUDELA on the Math page and generate topic-based practice rounds through an OpenAI-compatible API.
 
 Open `/` or `index.html` for Math, `games.html` for the games menu and arithmetic sprint, `chess.html` for computer chess, and `brain.html` for Brain IQ. The shared top menu moves between all three areas.
@@ -7,6 +11,7 @@ Open `/` or `index.html` for Math, `games.html` for the games menu and arithmeti
 ## Features
 
 - **15 math topics** from arithmetic to university-level calculus, in English, Portuguese, and French
+- **French school pathway** from CP through Terminale spécialité, with a class selector, curated question rounds for every year, official program links, and grade-filtered lessons, videos, and AI practice
 - **Geometry lessons** that explain shapes, perimeter as a fence, area as covered space, circles, and triangle angles in small steps
 - **Adventure map** with themed learning worlds, cleared quests, a daily side quest with bonus stars, the next recommended stop, and badges; all topics remain open to explore
 - **Games menu** with three-level arithmetic sprint, per-level records, selectable avatar, player name, and private two-player chess rooms
@@ -69,7 +74,7 @@ Requires Python 3, [Pillow](https://pillow.readthedocs.io/), [gTTS](https://gtts
 
 ## Structure
 
-- `index.html`, `games.html`, `chess.html`, `brain.html`, `styles.css`, `app.js`, `arithmetic-game.js`, `games.js`, `site-shell.js`, `auth.js`, `chess-game.js`, `brain-games.js` — student experience and browser-side state
+- `index.html`, `games.html`, `chess.html`, `brain.html`, `styles.css`, `app.js`, `french-curriculum.js`, `arithmetic-game.js`, `games.js`, `site-shell.js`, `auth.js`, `chess-game.js`, `brain-games.js` — student experience and browser-side state
 - `vendor/chess.js/` — bundled chess.js move rules and its BSD-2-Clause license, so chess works without a separate service
 - `server.py`, `multiplayer.py` — AUDELA OIDC callback/session, profiles, persistent records and chess rooms, and authenticated AI exercises
 - `Dockerfile`, `compose.yaml` — AUDELA Deploy container configuration

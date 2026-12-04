@@ -2,11 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="description" content="Learning Studio brings together playful math lessons, chess and brain games for curious learners." />
-  <meta name="theme-color" content="#4f46e5" />
+  <meta name="theme-color" content="#188e69" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="/assets/app/icon-192.png" />
   <title>Learning Studio — Math, Chess & Brain Games</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔢</text></svg>" />
+  <link rel="icon" href="/assets/app/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
@@ -114,6 +118,20 @@
       </div>
     </section>
     <div id="rewardToast" class="reward-toast hidden" role="status" aria-live="polite"></div>
+
+    <section class="fr-curriculum hidden" id="frCurriculum" aria-labelledby="frCurriculumTitle">
+      <div class="fr-curriculum-head"><div><p class="section-eyebrow">PARCOURS SCOLAIRE FRANÇAIS</p><h2 id="frCurriculumTitle">Du CP à la Terminale</h2><p id="frCurriculumIntro">Choisissez votre classe pour retrouver des exercices adaptés.</p></div><span class="fr-grade-badge" id="frGradeBadge">CP</span></div>
+      <div class="fr-path-layout">
+        <nav class="fr-path" id="frPath" aria-label="Choisir une classe"></nav>
+        <div class="fr-path-content">
+          <label class="fr-grade-label" for="frGrade">Changer rapidement de classe</label><select id="frGrade"></select>
+          <div class="fr-grade-summary"><span class="fr-current-label">MA MISSION · <span id="frCurrentGrade">CP</span></span><strong id="frGradeCycle"></strong><p id="frGradeFocus"></p><a id="frGradeSource" target="_blank" rel="noopener noreferrer">Voir les programmes officiels ↗</a></div>
+          <div class="fr-exercises-head"><h3>Exercices de ma classe</h3><span id="frExerciseProgress"></span></div>
+          <div class="fr-exercise" id="frExercise" aria-live="polite"></div>
+          <button class="fr-restart hidden" id="frRestart" type="button">Recommencer</button>
+        </div>
+      </div>
+    </section>
 
     <section class="adventure-map" aria-labelledby="boardTitle">
       <div class="section-heading board-heading">
@@ -232,6 +250,7 @@
 
   <footer class="app-footer">
     <p data-i18n="footer">Math, one clear step at a time.</p>
+    <a href="/privacy.html">Confidentialité · Privacy · Privacidade</a>
   </footer>
 
   <div id="lessonPlayer" class="lesson-player hidden" role="dialog" aria-modal="true" aria-labelledby="lessonTitle">
@@ -253,6 +272,8 @@
   </div>
 
   <script src="app.js"></script>
+  <script src="french-curriculum.js"></script>
+  <script src="install.js" defer></script>
   <script src="auth.js"></script>
 </body>
 </html>

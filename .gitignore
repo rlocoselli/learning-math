@@ -3,3 +3,8 @@ __pycache__/
 .video-cache/
 .DS_Store
 data/
+android-twa/
+*.jks
+*.keystore
+*.aab
+*.apk

@@ -45,10 +45,10 @@ class ServerTests(unittest.TestCase):
             return error.code, error.read()
 
     def test_only_public_files_are_served(self):
-        for path in ("/", "/index.html", "/app.js", "/games.html", "/games.js", "/arithmetic-game.js", "/videos/en/arithmetic.mp4", "/videos/en/arithmetic.vtt"):
+        for path in ("/", "/index.html", "/app.js", "/games.html", "/games.js", "/arithmetic-game.js", "/french-curriculum.js", "/manifest.webmanifest", "/service-worker.js", "/install.js", "/privacy.html", "/delete-data.html", "/assets/app/icon-192.png", "/assets/app/icon-512.png", "/assets/app/icon-maskable-512.png", "/videos/en/arithmetic.mp4", "/videos/en/arithmetic.vtt"):
             with self.subTest(path=path):
                 self.assertEqual(self.request(path)[0], 200)
-        for path in ("/server.py", "/compose.yaml", "/video_narration.json", "/.git/config", "/%73erver.py", "/videos/en/../server.py"):
+        for path in ("/server.py", "/compose.yaml", "/video_narration.json", "/.git/config", "/%73erver.py", "/videos/en/../server.py", "/.well-known/README.md"):
             with self.subTest(path=path):
                 self.assertEqual(self.request(path)[0], 404)
                 self.assertEqual(self.request(path, method="HEAD")[0], 404)
@@ -102,6 +102,15 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(merged["_points"], 35)
             self.assertEqual(json.loads(self.request("/api/progress")[1])["progress"], merged)
             self.assertEqual(self.request("/api/progress", method="POST", data={"arithmetic": {"quiz": 101}})[0], 400)
+
+    def test_french_school_grade_limits_ai_topics(self):
+        request = {"topicId": "fractions", "language": "fr", "mode": "young", "difficulty": "gentle", "schoolGrade": "6e"}
+        with patch.object(server, "_session_subject", return_value="student"), patch.object(server, "AI_ENABLED", True), patch.object(server, "_ai_request", return_value=[]) as generate:
+            self.assertEqual(self.request("/api/exercises", method="POST", data=request)[0], 400)
+            generate.assert_not_called()
+            request["schoolGrade"] = "4e"
+            self.assertEqual(self.request("/api/exercises", method="POST", data=request)[0], 200)
+            self.assertEqual(generate.call_args.args[-1], "4e")
 
     def test_ai_answer_check_rejects_disagreement(self):
         exercises = [{
